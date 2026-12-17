@@ -380,7 +380,15 @@ async function runPrompt(text) {
         notice = data.reason === 'truncated' ? 'الرد اتقطع، بجرب موديل تاني' : 'الموديل اتعثر، بجرب تاني';
         paint(true);
       } else if (event === 'notice') {
-        state.meta = data.provider + '/' + data.model;
+        if (data.progress) {
+          const names = { plan: 'الخطة', head: 'الأساسيات', 'header-hero': 'الهيدر والهيرو', 'proof-features': 'الأرقام والمميزات', steps: 'خطوات الشغل', pricing: 'الأسعار', 'testimonials-faq': 'الآراء والأسئلة', 'cta-footer': 'الختام والفوتر', script: 'الحركة' };
+          const nm = names[data.step] || data.step;
+          const mins = Math.max(1, Math.round((data.eta || 0) / 60));
+          notice = 'بكتب: ' + nm + ' (' + data.index + '/' + data.total + ') · باقي حوالي ' + mins + ' دقيقة';
+          paint(true);
+        } else {
+          state.meta = data.provider + '/' + data.model;
+        }
       } else if (event === 'done') {
         state.meta = data.provider + '/' + data.model;
         const html = extractHtml(acc);
