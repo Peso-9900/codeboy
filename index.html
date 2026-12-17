@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>كود بوي بيلدر — ابنِ موقعك بالكلام</title>
+<meta name="description" content="اكتب عايز موقع إيه، وشوفه بيتبنى قدامك، وخد اللينك. كود بوي بيلدر.">
+<meta name="theme-color" content="#0c0c11">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23ffd400'/%3E%3Ctext x='32' y='45' font-family='Arial' font-size='38' font-weight='bold' text-anchor='middle' fill='%2314140a'%3EC%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo" aria-hidden="true">
+      <span class="logo-c">C</span>
+      <svg class="logo-cap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+        <path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="M6 11.5V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-4.5"/>
+      </svg>
+    </div>
+    <div class="brandtext">
+      <strong>CODE BOY</strong>
+      <span>BUILDER · by PESO</span>
+    </div>
+  </div>
+
+  <div class="top-actions">
+    <span id="engineChip" class="chip quiet" title="حالة المحرك"><span class="dot"></span><span id="engineText">…</span></span>
+    <button id="creditsChip" class="chip" type="button" title="رصيد النهاردة">
+      <span class="bolt" aria-hidden="true">◆</span><span id="creditsText">—</span>
+    </button>
+    <button id="infoBtn" class="btn ghost small" type="button">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.6v.2"/></svg>
+      <span>كيف بيشتغل</span>
+    </button>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="chat" aria-label="المحادثة">
+    <div id="messages" class="messages">
+      <div id="emptyState" class="empty">
+        <h1>اكتب عايز موقع إيه.<br><span>وشوفه بيتبنى قدامك.</span></h1>
+        <p>موقع واحد كل يوم، وتعديل واحد عليه. تكتب الوصف، الموقع يتنشر، وتاخد اللينك.</p>
+        <div class="chips">
+          <button class="chip-btn" data-prompt="صفحة هبوط لكورس برمجة للمبتدئين بالعربي، فيها وصف الكورس وأسعار وخطوة تسجيل">صفحة هبوط لكورس برمجة</button>
+          <button class="chip-btn" data-prompt="موقع شخصي بسيط لمدرّس رياضيات، فيه نبذة وخدمات ووسيلة تواصل">موقع شخصي</button>
+          <button class="chip-btn" data-prompt="صفحة تسجيل في أكاديمية تعليمية بالعربي، فيها الفورم ومواعيد المجموعات">صفحة تسجيل</button>
+          <button class="chip-btn" data-prompt="متجر صغير لملابس الأطفال، صفحة رئيسية فيها المنتجات والطلب على واتساب">متجر صغير</button>
+        </div>
+      </div>
+    </div>
+
+    <form id="composer" class="composer" autocomplete="off">
+      <textarea id="prompt" rows="1" placeholder="اكتب عايز موقع إيه…" aria-label="وصف الموقع"></textarea>
+      <div class="composer-actions">
+        <button id="sendBtn" class="btn primary" type="submit">ابنِ الموقع</button>
+        <button id="stopBtn" class="btn ghost hidden" type="button">وقف</button>
+        <button id="resetBtn" class="btn ghost small hidden" type="button" title="ابدأ مشروع جديد">مشروع جديد</button>
+      </div>
+      <div id="composerNote" class="composer-note"></div>
+    </form>
+  </section>
+
+  <section class="stage" id="stage" aria-label="الموقع">
+    <div id="linkBar" class="linkbar hidden">
+      <div class="linkbar-main">
+        <span class="live-dot"></span>
+        <a id="siteLink" href="#" target="_blank" rel="noopener" dir="ltr">—</a>
+      </div>
+      <div class="linkbar-actions">
+        <span id="linkTtl" class="ttl"></span>
+        <button id="copyLinkBtn" class="btn ghost tiny" type="button">نسخ</button>
+        <button id="downloadBtn" class="btn ghost tiny" type="button" disabled>تحميل HTML</button>
+      </div>
+    </div>
+
+    <div class="stagebar">
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-view="preview" role="tab" type="button">المعاينة</button>
+        <button class="tab" data-view="code" role="tab" type="button">الكود</button>
+      </div>
+      <div class="stageactions">
+        <button id="deviceBtn" class="btn ghost tiny" type="button">موبايل</button>
+        <button id="openBtn" class="btn ghost tiny" type="button" disabled>فتح في تاب</button>
+      </div>
+    </div>
+
+    <div class="stagebody" id="stageBody">
+      <div id="previewPane" class="pane">
+        <div id="frameWrap" class="framewrap">
+          <iframe id="preview" title="معاينة الموقع" sandbox="allow-scripts allow-forms allow-modals allow-popups"></iframe>
+        </div>
+        <div id="stageEmpty" class="stage-empty">
+          <div class="ghost-frame">
+            <div class="ghost-bar"><i></i><i></i><i></i></div>
+            <div class="ghost-lines"><span></span><span></span><span></span></div>
+            <p>الموقع بتاعك هيظهر هنا</p>
+          </div>
+        </div>
+      </div>
+
+      <div id="codePane" class="pane hidden">
+        <div class="editor">
+          <div class="editor-head">
+            <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+            <span class="editor-file" dir="ltr">index.html</span>
+            <span id="editorMeta" class="editor-meta"></span>
+          </div>
+          <pre id="codeOut" class="code" dir="ltr" tabindex="0"></pre>
+        </div>
+      </div>
+
+      <div id="buildOverlay" class="build-overlay hidden" aria-live="polite">
+        <div class="build-core">
+          <div class="build-ring"><span class="build-logo">C</span></div>
+          <div class="build-title" id="buildTitle">بندور على موديل فاضي…</div>
+          <div class="build-progress"><i id="buildFill"></i></div>
+          <div class="build-meta"><span id="buildPct">0%</span> · <span id="buildChars">0</span> حرف</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="statusBar" class="statusbar"><span id="statusText">جاهز</span><span id="statusMeta"></span></div>
+  </section>
+</main>
+
+<div id="drawerBackdrop" class="backdrop hidden"></div>
+<aside id="drawer" class="drawer hidden" aria-label="كيف بيشتغل">
+  <div class="drawer-head">
+    <h2>كيف بيشتغل</h2>
+    <button id="drawerClose" class="btn ghost tiny" type="button">إغلاق</button>
+  </div>
+  <div class="drawer-body">
+    <div class="credit-box">
+      <div class="credit-top"><span>رصيد النهاردة</span><strong id="creditNumbers">—</strong></div>
+      <div class="credit-bar"><i id="creditFill"></i></div>
+      <p class="mini" id="creditReset"></p>
+    </div>
+
+    <div class="how">
+      <p><strong>مفيش إعدادات ولا مفاتيح.</strong> إنت بتكتب عايز إيه، والموقع بيروح لمجموعة موديلات على السيرفر، وبيجرّب واحد ورا التاني لو واحد اتزنق أو قطع الرد.</p>
+      <p><strong>الموقع بيتنشر لوحده.</strong> بعد كل بناء بتاخد لينك جاهز تبعته لأي حد. لينك النسخة المجانية شغال ٧ أيام، والنسخة المدفوعة بتفضل على طول.</p>
+      <p><strong>اللي بتكتبه بيروح للموديل.</strong> الموديلات بتسجّل المدخلات عندها، فمتكتبش حاجة سرية أو بيانات شخصية.</p>
+    </div>
+
+    <div id="poolBox" class="pool hidden">
+      <h3>حالة المحرك</h3>
+      <ul id="poolList"></ul>
+      <h3>آخر المحاولات</h3>
+      <ul id="statsList" class="stats"></ul>
+    </div>
+  </div>
+</aside>
+
+<div id="paywall" class="modal hidden">
+  <div class="modal-card">
+    <h2 id="paywallTitle">خلص رصيد النهاردة</h2>
+    <p id="paywallText">كل زائر له موقع واحد وتعديل واحد في اليوم. الرصيد بيتجدد بعد نص الليل (UTC).</p>
+    <div class="modal-actions">
+      <button id="paywallClose" class="btn ghost" type="button">تمام، هستنى</button>
+      <button id="subscribeBtn" class="btn primary" type="button" disabled title="لسه مش مفعّل">الاشتراك — قريب</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

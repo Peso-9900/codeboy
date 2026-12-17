@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>موقع منشور — كود بوي بيلدر</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23ffd400'/%3E%3Ctext x='32' y='45' font-family='Arial' font-size='38' font-weight='bold' text-anchor='middle' fill='%2314140a'%3EC%3C/text%3E%3C/svg%3E">
+<style>
+  html,body{margin:0;height:100%;background:#0c0c11;color:#f4f4f7;font-family:"Cairo",system-ui,-apple-system,"Segoe UI",sans-serif}
+  #site{width:100%;height:100%;border:0;display:block;background:#fff}
+  .state{position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:24px}
+  .state h1{font-size:20px;margin:0 0 8px}
+  .state p{color:#9b9bab;margin:0 0 16px;font-size:14px;line-height:1.9}
+  .state a{color:#ffd400;text-decoration:none;font-size:14px}
+  .badge{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:rgba(20,20,26,.92);
+    border:1px solid #2a2a36;border-radius:999px;padding:7px 14px;font-size:12px;color:#9b9bab;
+    display:flex;gap:8px;align-items:center;backdrop-filter:blur(6px);z-index:5}
+  .badge b{color:#ffd400;font-weight:700}
+  .badge a{color:#f4f4f7;text-decoration:none}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+<iframe id="site" class="hidden" title="الموقع المنشور" sandbox="allow-scripts allow-forms allow-modals allow-popups"></iframe>
+
+<div id="loading" class="state">
+  <div><h1>بيحمّل الموقع…</h1><p>لحظة واحدة.</p></div>
+</div>
+
+<div id="missing" class="state hidden">
+  <div>
+    <h1 id="errTitle">اللينك مش موجود</h1>
+    <p id="errText">يمكن اللينك اتكتب غلط، أو اللينك ده انتهت صلاحيته.</p>
+    <a href="./">اعمل موقع جديد على كود بوي</a>
+  </div>
+</div>
+
+<div id="badge" class="badge hidden">
+  <b>CODE BOY</b>
+  <span id="ttlText"></span>
+  <a href="./">اعمل موقعك</a>
+</div>
+
+<script src="config.js"></script>
+<script>
+(function () {
+  var api = window.CB_API_BASE || '';
+  var slug = new URLSearchParams(location.search).get('s') || '';
+  var loading = document.getElementById('loading');
+  var missing = document.getElementById('missing');
+  var frame = document.getElementById('site');
+  var badge = document.getElementById('badge');
+
+  function fail(title, text) {
+    loading.classList.add('hidden');
+    missing.classList.remove('hidden');
+    document.getElementById('errTitle').textContent = title;
+    document.getElementById('errText').textContent = text;
+  }
+
+  if (!/^[a-z0-9]{4,20}$/.test(slug)) return fail('اللينك مش مظبوط', 'اللينك محتاج كود الموقع في الآخر.');
+
+  fetch(api + '/api/site/' + slug)
+    .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, body: j }; }); })
+    .then(function (res) {
+      if (!res.ok) {
+        if (res.status === 410) return fail('اللينك انتهت صلاحيته', 'لينكات النسخة المجانية بتفضل شغالة ٧ أيام.');
+        return fail('اللينك مش موجود', 'يمكن اللينك اتكتب غلط، أو الموقع اتمسح.');
+      }
+      document.title = (res.body.title ? res.body.title + ' — ' : '') + 'كود بوي';
+      frame.srcdoc = res.body.html;
+      frame.classList.remove('hidden');
+      loading.classList.add('hidden');
+      badge.classList.remove('hidden');
+      if (res.body.expiresAt) {
+        var days = Math.max(0, Math.ceil((new Date(res.body.expiresAt) - Date.now()) / 86400000));
+        document.getElementById('ttlText').textContent = 'اللينك شغال ' + days + ' يوم';
+      } else {
+        document.getElementById('ttlText').textContent = 'لينك دايم';
+      }
+    })
+    .catch(function () { fail('مش قادر أجيب الموقع', 'اتأكد من النت وجرّب تحديث الصفحة.'); });
+})();
+</script>
+</body>
+</html>
