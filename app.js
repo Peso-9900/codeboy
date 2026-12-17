@@ -42,6 +42,7 @@ const el = {
   statusText: $('statusText'), statusMeta: $('statusMeta'),
   deviceBtn: $('deviceBtn'), downloadBtn: $('downloadBtn'), openBtn: $('openBtn'),
   engineChip: $('engineChip'), engineText: $('engineText'), creditsChip: $('creditsChip'), creditsText: $('creditsText'),
+  engineBanner: $('engineBanner'), engineBannerTitle: $('engineBannerTitle'), engineBannerText: $('engineBannerText'),
   infoBtn: $('infoBtn'), drawer: $('drawer'), backdrop: $('drawerBackdrop'), drawerClose: $('drawerClose'),
   creditNumbers: $('creditNumbers'), creditFill: $('creditFill'), creditReset: $('creditReset'),
   poolBox: $('poolBox'), poolList: $('poolList'), statsList: $('statsList'),
