@@ -103,8 +103,10 @@ async function refreshSession() {
     const s = await r.json();
     state.credits = s.credits;
     renderCredits();
-    el.engineText.textContent = s.live ? 'المحرك شغال' : 'محرك تجريبي';
+    state.live = !!s.live;
+    el.engineText.textContent = s.live ? 'المحرك شغال' : 'مفيش محرك';
     el.engineChip.classList.toggle('warn', !s.live);
+    renderEngineBanner(s);
     el.poolList.innerHTML = s.pool.map((p) =>
       '<li><span class="pd ' + (p.available ? 'on' : 'off') + '"></span>' + escapeHtml(p.name) +
       '<em>' + (p.available ? (p.paid ? 'مدفوع · متاح' : 'متاح') : 'مفيش مفتاح') + '</em></li>').join('');
@@ -114,6 +116,19 @@ async function refreshSession() {
     el.engineChip.classList.add('bad');
     return null;
   }
+}
+
+function renderEngineBanner(s) {
+  const missing = (s.pool || []).filter((p) => !p.available && p.kind !== 'stub' && p.kind !== 'mock')
+    .map((p) => p.name);
+  if (s.live) { el.engineBanner.classList.add('hidden'); return; }
+  el.engineBanner.classList.remove('hidden');
+  el.engineBannerTitle.textContent = 'البناء مقفول دلوقتي — مفيش محرك موديلات موصول';
+  el.engineBannerText.textContent =
+    'مفيش مفتاح لمزوّد شغال، والموقع مش هيبني صفحة من عند نفسه. اللي ناقص: ' +
+    (missing.length ? missing.slice(0, 4).join(' · ') : 'أي مزود') +
+    '. أول ما مفتاح يتضاف، الزرار يشتغل لوحده.';
+  el.sendBtn.disabled = true;
 }
 
 function renderCredits() {
@@ -132,6 +147,7 @@ function renderCredits() {
     ' كل يوم · بيتجدد بعد نص الليل UTC';
 
   el.sendBtn.textContent = c.canBuild ? 'ابنِ الموقع' : 'عدّل الموقع';
+  el.sendBtn.disabled = state.live === false;
   if (c.canBuild) el.composerNote.textContent = 'موقع واحد في اليوم، وتعديل واحد عليه.';
   else if (c.canEdit) el.composerNote.textContent = 'عندك تعديل واحد على الموقع ده — استخدمه في اللي محتاجه بالظبط.';
   else el.composerNote.textContent = 'خلص رصيد النهاردة. بيتجدد بعد نص الليل (UTC).';
@@ -271,20 +287,7 @@ async function* sseBlocks(body) {
 
 /* ------------------------- generation ------------------------- */
 
-const SYSTEM_PROMPT = [
-  'You are "Code Boy Builder", a senior front-end engineer who builds complete websites from a short description.',
-  '',
-  'RULES',
-  '- Reply with ONE complete, self-contained HTML file and nothing else: no explanation, no markdown fences.',
-  '- Start with <!DOCTYPE html> and end with </html>.',
-  '- Everything inline: <style> and <script> inside the file. No build step, no frameworks, no CDN scripts. A Google Fonts <link> is allowed.',
-  '- Mobile-first and responsive. Semantic HTML, real content (never lorem ipsum), labelled inputs, alt text on images.',
-  '- Use tasteful modern design: generous spacing, a clear type scale, one accent colour, soft shadows. Never purple gradients unless the user asks for purple.',
-  '- If the user writes in Arabic, write the site content in Arabic and set <html lang="ar" dir="rtl">.',
-  '- When the user asks for "Code Boy" style, use charcoal #14141A, yellow #FFD400, pink #FF4D8D, off-white #F7F7F2.',
-  '- When you receive an existing site plus an edit request, return the FULL updated HTML file (never a diff, never a fragment) and keep everything that was not asked to change.',
-  '- Keep the file under about 900 lines. Working JavaScript only. No "TODO" placeholders.'
-].join('\n');
+
 
 async function runPrompt(text) {
   const trimmed = String(text || '').trim();
@@ -340,7 +343,7 @@ async function runPrompt(text) {
       signal: state.controller.signal,
       body: JSON.stringify({
         mode,
-        messages: [{ role: 'system', content: SYSTEM_PROMPT }].concat(state.messages)
+        messages: state.messages
       })
     });
 
@@ -353,6 +356,17 @@ async function runPrompt(text) {
       el.buildOverlay.classList.add('hidden');
       await refreshSession();
       return openPaywall(j.reason === 'no_edits_left' ? 'edits' : 'sites');
+    }
+      if (res.status === 503) {
+      bubble.wrap.remove();
+      state.messages.pop();
+      renderHistory();
+      el.stageBody.classList.remove('building');
+      el.buildOverlay.classList.add('hidden');
+      const s = await refreshSession();
+      if (s) renderEngineBanner(s);
+      toast('مفيش محرك موصول — البناء مقفول.', true);
+      return;
     }
     if (!res.ok) throw new Error('HTTP ' + res.status);
 

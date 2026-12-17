@@ -334,3 +334,9 @@ a{color:var(--yellow)}
 .build-progress i.indet{background:repeating-linear-gradient(90deg,#3a3300 0 14px,#5a4d00 14px 28px);
   animation:slide 1s linear infinite;box-shadow:none;opacity:.85}
 @keyframes slide{from{background-position:0 0}to{background-position:28px 0}}
+
+/* ---------- engine banner ---------- */
+.engine-banner{border:1px solid #4a2233;background:linear-gradient(180deg,#1e1219,#171019);border-radius:14px;
+  padding:12px 14px;margin-top:10px}
+.engine-banner strong{display:block;font-size:13.5px;color:#ffb9cd;margin-bottom:4px}
+.engine-banner p{margin:0;font-size:12px;line-height:1.8;color:#b98fa0}
