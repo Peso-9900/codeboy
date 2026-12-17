@@ -338,18 +338,14 @@ async function runPrompt(text) {
   };
 
   try {
-    const res = await api('/api/generate', {
+    const startRes = await api('/api/build', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      signal: state.controller.signal,
-      body: JSON.stringify({
-        mode,
-        messages: state.messages
-      })
+      body: JSON.stringify({ mode, messages: state.messages, previousHtml: mode === 'edit' ? state.html : '' })
     });
 
-    if (res.status === 402) {
-      const j = await res.json().catch(() => ({}));
+    if (startRes.status === 402) {
+      const j = await startRes.json().catch(() => ({}));
       bubble.wrap.remove();
       state.messages.pop();
       renderHistory();
@@ -358,73 +354,82 @@ async function runPrompt(text) {
       await refreshSession();
       return openPaywall(j.reason === 'no_edits_left' ? 'edits' : 'sites');
     }
-      if (res.status === 503) {
+    if (startRes.status === 503) {
       bubble.wrap.remove();
       state.messages.pop();
       renderHistory();
       el.stageBody.classList.remove('building');
       el.buildOverlay.classList.add('hidden');
-      const s = await refreshSession();
-      if (s) renderEngineBanner(s);
+      const s2 = await refreshSession();
+      if (s2) renderEngineBanner(s2);
       toast('مفيش محرك موصول — البناء مقفول.', true);
       return;
     }
-    if (!res.ok) throw new Error('HTTP ' + res.status);
+    if (startRes.status === 429) {
+      const j = await startRes.json().catch(() => ({}));
+      bubble.wrap.classList.add('error');
+      bubble.bubble.textContent = j.message || 'الحد اليومي خلص. رجّع بكرة.';
+      el.stageBody.classList.remove('building');
+      el.buildOverlay.classList.add('hidden');
+      updateStatus('الحد اليومي خلص');
+      return;
+    }
+    if (!startRes.ok) throw new Error('HTTP ' + startRes.status);
+    const started = await startRes.json();
+    const jobId = started.job_id;
+    const total = started.total || 9;
 
-    for await (const { event, data } of sseBlocks(res.body)) {
-      if (event === 'delta') {
-        acc += data.t || '';
-        paint(false);
-      } else if (event === 'reset') {
-        acc = '';
-        notice = data.reason === 'truncated' ? 'الرد اتقطع، بجرب موديل تاني' : 'الموديل اتعثر، بجرب تاني';
-        paint(true);
-      } else if (event === 'notice') {
-        if (data.progress) {
-          const names = { plan: 'الخطة', head: 'الأساسيات', 'header-hero': 'الهيدر والهيرو', 'proof-features': 'الأرقام والمميزات', steps: 'خطوات الشغل', pricing: 'الأسعار', 'testimonials-faq': 'الآراء والأسئلة', 'cta-footer': 'الختام والفوتر', script: 'الحركة' };
-          const nm = names[data.step] || data.step;
-          const mins = Math.max(1, Math.round((data.eta || 0) / 60));
-          notice = 'بكتب: ' + nm + ' (' + data.index + '/' + data.total + ') · باقي حوالي ' + mins + ' دقيقة';
-          paint(true);
-        } else {
-          state.meta = data.provider + '/' + data.model;
-        }
-      } else if (event === 'done') {
-        state.meta = data.provider + '/' + data.model;
-        const html = extractHtml(acc);
-        const secs = ((Date.now() - startedAt) / 1000).toFixed(1);
-        bubble.bubble.textContent = '';
-        if (!looksLikeHtml(html)) {
-          bubble.bubble.textContent = 'الرد وصل بس مش صفحة كاملة. جرّب تطلب تاني.';
-          bubble.wrap.classList.add('error');
-          el.stageBody.classList.remove('building');
-          el.buildOverlay.classList.add('hidden');
-          updateStatus('الرد ناقص');
-        } else {
-          state.html = html;
-          state.messages.push({ role: 'assistant', content: html });
-          persist();
-          renderCode(html, false);
-          if (mode === 'build') { setProgress(20000); el.buildPct.textContent = '١٠٠%'; }
-          setTimeout(() => {
-            showPreview(html);
-            setView('preview');
-          }, mode === 'build' ? 420 : 0);
-          bubble.bubble.textContent = (mode === 'build' ? 'الموقع جاهز.' : 'التعديل تم.') +
-            ' بجيبلك اللينك…';
-          bubble.meta.textContent = secs + ' ثانية · ' + state.meta;
-          updateStatus('جاهز', state.meta + ' · ' + secs + 'ث');
-          publish(html, bubble);
-        }
-      } else if (event === 'error') {
+    const names = { plan: 'الخطة', head: 'الأساسيات', 'header-hero': 'الهيدر والهيرو', 'proof-features': 'الأرقام والمميزات', steps: 'خطوات الشغل', pricing: 'الأسعار', 'testimonials-faq': 'الآراء والأسئلة', 'cta-footer': 'الختام والفوتر', script: 'الحركة', assemble: 'التجميع' };
+
+    let done = null;
+    while (true) {
+      if (state.controller && state.controller.signal.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
+      const stepRes = await api('/api/build/step', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        signal: state.controller ? state.controller.signal : undefined,
+        body: JSON.stringify({ job_id: jobId })
+      });
+      if (!stepRes.ok) throw new Error('step HTTP ' + stepRes.status);
+      const st = await stepRes.json();
+      if (st.status === 'done') { done = st; break; }
+      if (st.status === 'failed') {
         bubble.wrap.classList.add('error');
-        bubble.bubble.textContent = data.message || 'حصلت مشكلة.';
-        bubble.meta.textContent = data.detail ? 'تفاصيل: ' + data.detail : '';
+        bubble.bubble.textContent = st.message || 'البناء وقف. مش هيتحسب عليك حاجة.';
+        bubble.meta.textContent = st.detail ? 'تفاصيل: ' + st.detail : '';
         el.stageBody.classList.remove('building');
         el.buildOverlay.classList.add('hidden');
-        setView('preview');
-        updateStatus('المحرك مشغول');
+        updateStatus('البناء وقف');
+        return;
       }
+      if (st.part && st.part.html) {
+        acc += (acc ? '\n\n' : '') + st.part.html;
+        paint(true);
+      }
+      const nm = names[st.current] || st.current || '';
+      const mins = Math.max(1, Math.round((st.eta || 0) / 60));
+      notice = 'بكتب: ' + nm + ' (' + (st.partsDone + 1) + '/' + total + ') · باقي حوالي ' + mins + ' دقيقة';
+      paint(true);
+      if (mode === 'build') setProgress(Math.min(19000, Math.round((st.partsDone / total) * 20000)));
+      await new Promise((r) => setTimeout(r, st.status === 'waiting' ? Math.min(5000, (st.retryAfter || 3) * 1000) : 2500));
+    }
+
+    if (done) {
+      const html = done.html;
+      const secs = ((Date.now() - startedAt) / 1000).toFixed(1);
+      state.meta = 'job';
+      bubble.bubble.textContent = '';
+      state.html = html;
+      state.messages.push({ role: 'assistant', content: html });
+      persist();
+      renderCode(html, false);
+      if (mode === 'build') { setProgress(20000); el.buildPct.textContent = '١٠٠%'; }
+      setTimeout(() => { showPreview(html); setView('preview'); }, mode === 'build' ? 420 : 0);
+      bubble.bubble.textContent = (mode === 'build' ? 'الموقع جاهز.' : 'التعديل تم.') + ' اللينك فوق ↑';
+      bubble.meta.textContent = secs + ' ثانية · ' + (done.lines || '') + ' سطر';
+      updateStatus('جاهز', done.lines + ' سطر · ' + secs + 'ث');
+      if (done.url) showLink(done.url, 7, false);
+      await refreshSession();
     }
   } catch (err) {
     const aborted = err && err.name === 'AbortError';
