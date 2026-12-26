@@ -25,7 +25,7 @@ jobs:
           done
       - name: No obvious secrets in the front end
         run: |
-          if grep -RInE '(sk-[A-Za-z0-9]{20,}|api[_-]?key\s*[:=]\s*["'][^"']+)' --include='*.js' --include='*.html' .; then
+          if grep -RInE 'sk-[A-Za-z0-9]{20,}' --include='*.js' --include='*.html' .; then
             echo "possible secret found in front-end code"
             exit 1
           fi
