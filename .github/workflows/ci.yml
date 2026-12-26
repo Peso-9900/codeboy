@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: JavaScript syntax
+        run: |
+          node --check app.js
+          node --check config.js
+      - name: JSON validity
+        run: python3 -m json.tool manifest.webmanifest > /dev/null
+      - name: Required files
+        run: |
+          for f in index.html view.html styles.css app.js config.js manifest.webmanifest favicon.svg; do
+            test -s "$f" || { echo "missing $f"; exit 1; }
+          done
+      - name: No obvious secrets in the front end
+        run: |
+          if grep -RInE '(sk-[A-Za-z0-9]{20,}|api[_-]?key\s*[:=]\s*["'][^"']+)' --include='*.js' --include='*.html' .; then
+            echo "possible secret found in front-end code"
+            exit 1
+          fi
