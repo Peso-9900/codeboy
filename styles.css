@@ -340,3 +340,43 @@ a{color:var(--yellow)}
   padding:12px 14px;margin-top:10px}
 .engine-banner strong{display:block;font-size:13.5px;color:#ffb9cd;margin-bottom:4px}
 .engine-banner p{margin:0;font-size:12px;line-height:1.8;color:#b98fa0}
+
+/* ---------- polish pass ---------- */
+::selection{background:var(--yellow);color:#14140a}
+:focus-visible{outline:2px solid var(--yellow);outline-offset:2px;border-radius:6px}
+.layout{height:calc(100dvh - 62px)}
+.empty h1{font-size:27px;letter-spacing:-.01em}
+.steps{list-style:none;display:flex;flex-wrap:wrap;gap:8px;margin:14px 0;padding:0}
+.steps li{display:flex;align-items:center;gap:7px;border:1px solid var(--line-soft);background:rgba(21,21,28,.72);
+  border-radius:999px;padding:6px 11px 6px 13px;font-size:12px;color:var(--muted)}
+.steps b{display:grid;place-items:center;width:19px;height:19px;border-radius:50%;background:var(--yellow);
+  color:#14140a;font-size:11px;flex:none}
+.chip-btn:hover{transform:translateY(-1px)}
+.chip-btn:active{transform:translateY(0)}
+.msg{animation:msgIn .22s ease}
+@keyframes msgIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.composer-meta{display:flex;justify-content:space-between;gap:10px;padding:2px 6px 0;
+  font-size:11px;color:#6d6d7d;line-height:1.6}
+.composer-actions .btn.primary{flex:1}
+.engine-banner .btn{margin-top:10px}
+.ghost-frame{box-shadow:var(--shadow);background:linear-gradient(180deg,#17171f,#121218)}
+.ghost-bar i:nth-child(1){background:#ff5f56}.ghost-bar i:nth-child(2){background:#ffbd2e}.ghost-bar i:nth-child(3){background:#27c93f}
+.ghost-lines span{background:linear-gradient(90deg,#2a2a36,#3a3a4a)}
+.toast{bottom:calc(18px + env(safe-area-inset-bottom))}
+.tab,.btn,.chip-btn{transition:transform .08s ease,background .15s ease,border-color .15s ease,color .15s ease}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
+}
+@media (max-width:920px){
+  .layout{height:auto;min-height:calc(100dvh - 56px)}
+  .chat{order:1;border-top:0;min-height:auto;padding:14px 12px 10px}
+  .stage{order:2;height:62dvh;padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+  .empty h1{font-size:22px}
+  .steps li{font-size:11.5px}
+  #creditsChip{max-width:38vw}
+  #creditsText{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #infoBtn span{display:none}
+  #infoBtn{padding:8px 10px}
+  .composer{position:sticky;bottom:8px;z-index:5}
+  .stageactions .btn{padding:6px 8px}
+}

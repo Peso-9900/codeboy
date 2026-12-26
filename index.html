@@ -6,6 +6,12 @@
 <title>كود بوي بيلدر — ابنِ موقعك بالكلام</title>
 <meta name="description" content="اكتب عايز موقع إيه، وشوفه بيتبنى قدامك، وخد اللينك. كود بوي بيلدر.">
 <meta name="theme-color" content="#0c0c11">
+<meta property="og:type" content="website">
+<meta property="og:title" content="كود بوي بيلدر — ابنِ موقعك بالكلام">
+<meta property="og:description" content="اكتب عايز موقع إيه، وشوفه بيتبنى قدامك، وخد اللينك جاهز للمشاركة.">
+<meta property="og:locale" content="ar_EG">
+<meta name="twitter:card" content="summary">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23ffd400'/%3E%3Ctext x='32' y='45' font-family='Arial' font-size='38' font-weight='bold' text-anchor='middle' fill='%2314140a'%3EC%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -46,6 +52,11 @@
       <div id="emptyState" class="empty">
         <h1>اكتب عايز موقع إيه.<br><span>وشوفه بيتبنى قدامك.</span></h1>
         <p>موقع واحد كل يوم، وتعديل واحد عليه. تكتب الوصف، الموقع يتنشر، وتاخد اللينك.</p>
+        <ol class="steps">
+          <li><b>١</b><span>اوصف الموقع بكلامك</span></li>
+          <li><b>٢</b><span>شوفه بيتبنى قدامك</span></li>
+          <li><b>٣</b><span>خد اللينك وشاركه</span></li>
+        </ol>
         <div class="chips">
           <button class="chip-btn" data-prompt="صفحة هبوط لكورس برمجة للمبتدئين بالعربي، فيها وصف الكورس وأسعار وخطوة تسجيل">صفحة هبوط لكورس برمجة</button>
           <button class="chip-btn" data-prompt="موقع شخصي بسيط لمدرّس رياضيات، فيه نبذة وخدمات ووسيلة تواصل">موقع شخصي</button>
@@ -58,10 +69,12 @@
     <div id="engineBanner" class="engine-banner hidden">
       <strong id="engineBannerTitle">المحرك مش موصول</strong>
       <p id="engineBannerText"></p>
+      <button id="retrySessionBtn" class="btn ghost small" type="button">حاول تاني</button>
     </div>
 
     <form id="composer" class="composer" autocomplete="off">
-      <textarea id="prompt" rows="1" placeholder="اكتب عايز موقع إيه…" aria-label="وصف الموقع"></textarea>
+      <textarea id="prompt" rows="2" maxlength="2000" placeholder="مثال: موقع لمحل حلويات في المنصورة، فيه المنيو والأسعار وزر طلب واتساب…" aria-label="وصف الموقع"></textarea>
+      <div class="composer-meta"><span>كل ما الوصف كان أوضح، النتيجة كانت أحلى · Enter للإرسال</span><span id="promptCount" dir="ltr">0 / 2000</span></div>
       <div class="composer-actions">
         <button id="sendBtn" class="btn primary" type="submit">ابنِ الموقع</button>
         <button id="stopBtn" class="btn ghost hidden" type="button">وقف</button>
@@ -79,18 +92,21 @@
       </div>
       <div class="linkbar-actions">
         <span id="linkTtl" class="ttl"></span>
-        <button id="copyLinkBtn" class="btn ghost tiny" type="button">نسخ</button>
+        <button id="copyLinkBtn" class="btn ghost tiny" type="button">نسخ اللينك</button>
+        <button id="shareLinkBtn" class="btn ghost tiny" type="button">مشاركة</button>
         <button id="downloadBtn" class="btn ghost tiny" type="button" disabled>تحميل HTML</button>
       </div>
     </div>
 
     <div class="stagebar">
       <div class="tabs" role="tablist">
-        <button class="tab active" data-view="preview" role="tab" type="button">المعاينة</button>
-        <button class="tab" data-view="code" role="tab" type="button">الكود</button>
+        <button class="tab active" data-view="preview" role="tab" aria-selected="true" type="button">المعاينة</button>
+        <button class="tab" data-view="code" role="tab" aria-selected="false" type="button">الكود</button>
       </div>
       <div class="stageactions">
-        <button id="deviceBtn" class="btn ghost tiny" type="button">موبايل</button>
+        <button id="deviceBtn" class="btn ghost tiny" type="button" aria-pressed="false">موبايل</button>
+        <button id="refreshBtn" class="btn ghost tiny" type="button" disabled>تحديث</button>
+        <button id="copyCodeBtn" class="btn ghost tiny" type="button" disabled>نسخ الكود</button>
         <button id="openBtn" class="btn ghost tiny" type="button" disabled>فتح في تاب</button>
       </div>
     </div>
@@ -135,7 +151,7 @@
 </main>
 
 <div id="drawerBackdrop" class="backdrop hidden"></div>
-<aside id="drawer" class="drawer hidden" aria-label="كيف بيشتغل">
+<aside id="drawer" class="drawer hidden" role="dialog" aria-modal="true" aria-label="كيف بيشتغل">
   <div class="drawer-head">
     <h2>كيف بيشتغل</h2>
     <button id="drawerClose" class="btn ghost tiny" type="button">إغلاق</button>
@@ -163,7 +179,7 @@
 </aside>
 
 <div id="paywall" class="modal hidden">
-  <div class="modal-card">
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="paywallTitle">
     <h2 id="paywallTitle">خلص رصيد النهاردة</h2>
     <p id="paywallText">كل زائر له موقع واحد وتعديل واحد في اليوم. الرصيد بيتجدد بعد نص الليل (UTC).</p>
     <div class="modal-actions">

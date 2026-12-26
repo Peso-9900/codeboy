@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>موقع منشور — كود بوي بيلدر</title>
+<meta name="description" content="موقع اتعمل على كود بوي بيلدر — ابنِ موقعك بالكلام وخد اللينك.">
+<meta name="theme-color" content="#0c0c11">
+<meta property="og:type" content="website">
+<meta property="og:title" content="موقع منشور — كود بوي بيلدر">
+<meta property="og:description" content="اعمل موقعك إنت كمان على كود بوي بيلدر.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23ffd400'/%3E%3Ctext x='32' y='45' font-family='Arial' font-size='38' font-weight='bold' text-anchor='middle' fill='%2314140a'%3EC%3C/text%3E%3C/svg%3E">
 <style>
   html,body{margin:0;height:100%;background:#0c0c11;color:#f4f4f7;font-family:"Cairo",system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -18,13 +26,19 @@
   .badge b{color:#ffd400;font-weight:700}
   .badge a{color:#f4f4f7;text-decoration:none}
   .hidden{display:none!important}
+  .spinner{width:42px;height:42px;margin:0 auto 16px;border-radius:50%;border:4px solid #2a2a36;border-top-color:#ffd400;animation:spin .8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @media (prefers-reduced-motion:reduce){.spinner{animation:none}}
+  .state button{background:#ffd400;color:#14140a;border:0;border-radius:11px;padding:10px 18px;font-family:inherit;font-weight:800;cursor:pointer;margin-inline-start:10px}
+  .badge button{background:none;border:0;color:#9b9bab;cursor:pointer;font-size:14px;padding:0 2px}
+  @media (max-width:560px){.badge{bottom:10px;max-width:94vw;white-space:nowrap}}
 </style>
 </head>
 <body>
 <iframe id="site" class="hidden" title="الموقع المنشور" sandbox="allow-scripts allow-forms allow-modals allow-popups"></iframe>
 
 <div id="loading" class="state">
-  <div><h1>بيحمّل الموقع…</h1><p>لحظة واحدة.</p></div>
+  <div><div class="spinner" aria-hidden="true"></div><h1>بيحمّل الموقع…</h1><p>لحظة واحدة.</p></div>
 </div>
 
 <div id="missing" class="state hidden">
@@ -32,6 +46,7 @@
     <h1 id="errTitle">اللينك مش موجود</h1>
     <p id="errText">يمكن اللينك اتكتب غلط، أو اللينك ده انتهت صلاحيته.</p>
     <a href="./">اعمل موقع جديد على كود بوي</a>
+    <button id="retryBtn" type="button">حاول تاني</button>
   </div>
 </div>
 
@@ -39,6 +54,7 @@
   <b>CODE BOY</b>
   <span id="ttlText"></span>
   <a href="./">اعمل موقعك</a>
+  <button id="badgeClose" type="button" aria-label="إخفاء الشريط">×</button>
 </div>
 
 <script src="config.js"></script>
@@ -60,9 +76,14 @@
 
   if (!/^[a-z0-9]{4,20}$/.test(slug)) return fail('اللينك مش مظبوط', 'اللينك محتاج كود الموقع في الآخر.');
 
-  fetch(api + '/api/site/' + slug)
+  document.getElementById('retryBtn').addEventListener('click', function () { location.reload(); });
+  document.getElementById('badgeClose').addEventListener('click', function () { badge.classList.add('hidden'); });
+  var ctl = ('AbortController' in window) ? new AbortController() : null;
+  var timer = ctl ? setTimeout(function () { ctl.abort(); }, 20000) : null;
+  fetch(api + '/api/site/' + slug, ctl ? { signal: ctl.signal } : undefined)
     .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, body: j }; }); })
     .then(function (res) {
+      if (timer) clearTimeout(timer);
       if (!res.ok) {
         if (res.status === 410) return fail('اللينك انتهت صلاحيته', 'لينكات النسخة المجانية بتفضل شغالة ٧ أيام.');
         return fail('اللينك مش موجود', 'يمكن اللينك اتكتب غلط، أو الموقع اتمسح.');
@@ -79,7 +100,7 @@
         document.getElementById('ttlText').textContent = 'لينك دايم';
       }
     })
-    .catch(function () { fail('مش قادر أجيب الموقع', 'اتأكد من النت وجرّب تحديث الصفحة.'); });
+    .catch(function () { if (timer) clearTimeout(timer); fail('مش قادر أجيب الموقع', 'اتأكد من النت وجرّب تاني.'); });
 })();
 </script>
 </body>

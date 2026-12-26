@@ -21,8 +21,13 @@ function visitorId() {
 }
 const VID = visitorId();
 
+const savedMessages = store.get('cb_messages', []);
 const state = {
-  messages: store.get('cb_messages', []),
+  // Never keep full generated HTML inside the chat history: it blows the
+  // localStorage quota and the current HTML is stored separately below.
+  messages: (Array.isArray(savedMessages) ? savedMessages : []).map((m) =>
+    m && m.role === 'assistant' && typeof m.content === 'string' && m.content.trim().startsWith('<')
+      ? { role: 'assistant', content: 'الموقع اتحدّث ✓' } : m),
   html: store.get('cb_html', ''),
   slug: store.get('cb_slug', null),
   link: store.get('cb_link', null),
@@ -41,6 +46,8 @@ const el = {
   codeOut: $('codeOut'), codePane: $('codePane'), previewPane: $('previewPane'), editorMeta: $('editorMeta'),
   statusText: $('statusText'), statusMeta: $('statusMeta'),
   deviceBtn: $('deviceBtn'), downloadBtn: $('downloadBtn'), openBtn: $('openBtn'),
+  refreshBtn: $('refreshBtn'), copyCodeBtn: $('copyCodeBtn'), shareLinkBtn: $('shareLinkBtn'),
+  promptCount: $('promptCount'), retrySessionBtn: $('retrySessionBtn'),
   engineChip: $('engineChip'), engineText: $('engineText'), creditsChip: $('creditsChip'), creditsText: $('creditsText'),
   engineBanner: $('engineBanner'), engineBannerTitle: $('engineBannerTitle'), engineBannerText: $('engineBannerText'),
   infoBtn: $('infoBtn'), drawer: $('drawer'), backdrop: $('drawerBackdrop'), drawerClose: $('drawerClose'),
@@ -92,7 +99,8 @@ function renderCode(text, streaming) {
   }
   el.codeOut.innerHTML = html;
   el.codeOut.scrollTop = el.codeOut.scrollHeight;
-  if (el.editorMeta) el.editorMeta.textContent = shown.length + ' سطر · ' + text.length + ' حرف';
+  if (el.editorMeta) el.editorMeta.textContent = shown.length + ' سطر · ' + text.length + ' حرف' +
+    (lines.length > shown.length ? ' · بيعرض أول ' + shown.length + ' سطر بس، التحميل فيه الكل' : '');
 }
 
 /* ------------------------- session / credits ------------------------- */
@@ -108,13 +116,20 @@ async function refreshSession() {
     el.engineText.textContent = s.live ? 'المحرك شغال' : 'مفيش محرك';
     el.engineChip.classList.toggle('warn', !s.live);
     renderEngineBanner(s);
-    el.poolList.innerHTML = s.pool.map((p) =>
+    el.engineChip.classList.remove('bad');
+    el.poolList.innerHTML = (s.pool || []).map((p) =>
       '<li><span class="pd ' + (p.available ? 'on' : 'off') + '"></span>' + escapeHtml(p.name) +
       '<em>' + (p.available ? (p.paid ? 'مدفوع · متاح' : 'متاح') : 'مفيش مفتاح') + '</em></li>').join('');
     return s;
   } catch (e) {
+    state.live = false;
     el.engineText.textContent = 'مش متصل';
     el.engineChip.classList.add('bad');
+    el.creditsText.textContent = 'مش متصل';
+    el.engineBanner.classList.remove('hidden');
+    el.engineBannerTitle.textContent = 'مش قادر أوصل للسيرفر';
+    el.engineBannerText.textContent = 'اتأكد من النت واضغط «حاول تاني». مشروعك المحفوظ زي ما هو.';
+    el.sendBtn.disabled = true;
     return null;
   }
 }
@@ -122,7 +137,7 @@ async function refreshSession() {
 function renderEngineBanner(s) {
   const missing = (s.pool || []).filter((p) => !p.available && p.kind !== 'stub' && p.kind !== 'mock')
     .map((p) => p.name);
-  if (s.live) { el.engineBanner.classList.add('hidden'); return; }
+  if (s.live) { el.engineBanner.classList.add('hidden'); if (!state.busy) el.sendBtn.disabled = false; return; }
   el.engineBanner.classList.remove('hidden');
   el.engineBannerTitle.textContent = 'البناء مقفول دلوقتي — مفيش محرك موديلات موصول';
   el.engineBannerText.textContent =
@@ -140,15 +155,16 @@ function renderCredits() {
   else el.creditsText.textContent = 'خلص رصيد النهاردة';
   el.creditsChip.classList.toggle('low', !c.canBuild && !c.canEdit);
 
-  const total = c.sitesPerDay + c.editsPerSite;
+  const total = Math.max(1, (c.sitesPerDay || 0) + (c.editsPerSite || 0));
   const used = Math.min(total, c.sitesUsed + c.editsUsed);
   el.creditNumbers.textContent = arNum(used) + ' / ' + arNum(total);
   el.creditFill.style.width = Math.max(0, Math.min(100, (used / total) * 100)) + '%';
   el.creditReset.textContent = 'موقع ' + arNum(c.sitesPerDay) + ' + تعديل ' + arNum(c.editsPerSite) +
     ' كل يوم · بيتجدد بعد نص الليل UTC';
 
-  el.sendBtn.textContent = c.canBuild ? 'ابنِ الموقع' : 'عدّل الموقع';
-  el.sendBtn.disabled = state.live === false;
+  el.sendBtn.textContent = state.html ? 'عدّل الموقع' : 'ابنِ الموقع';
+  el.sendBtn.disabled = state.live === false || state.busy;
+  el.resetBtn.classList.toggle('hidden', !(state.html || state.messages.length));
   if (c.canBuild) el.composerNote.textContent = 'موقع واحد في اليوم، وتعديل واحد عليه.';
   else if (c.canEdit) el.composerNote.textContent = 'عندك تعديل واحد على الموقع ده — استخدمه في اللي محتاجه بالظبط.';
   else el.composerNote.textContent = 'خلص رصيد النهاردة. بيتجدد بعد نص الليل (UTC).';
@@ -194,7 +210,9 @@ function renderHistory() {
 }
 
 function persist() {
-  store.set('cb_messages', state.messages);
+  store.set('cb_messages', state.messages.map((m) =>
+    m.role === 'assistant' && typeof m.content === 'string' && m.content.trim().startsWith('<')
+      ? { role: 'assistant', content: 'الموقع اتحدّث ✓' } : m));
   store.set('cb_html', state.html);
   store.set('cb_slug', state.slug);
   store.set('cb_link', state.link);
@@ -203,17 +221,6 @@ function persist() {
 
 /* ------------------------- preview + link ------------------------- */
 
-function extractHtml(raw) {
-  let s = String(raw || '').trim();
-  const fence = s.match(/```(?:html)?\s*([\s\S]*?)```/i);
-  if (fence && /<html|<!doctype/i.test(fence[1])) s = fence[1];
-  const start = s.search(/<!doctype html|<html[\s>]/i);
-  if (start > 0) s = s.slice(start);
-  const end = s.toLowerCase().lastIndexOf('</html>');
-  if (end > 0) s = s.slice(0, end + 7);
-  return s.trim();
-}
-const looksLikeHtml = (s) => /<html[\s>]/i.test(s) && /<\/html>/i.test(s);
 
 function showPreview(html) {
   el.preview.srcdoc = html;
@@ -221,6 +228,9 @@ function showPreview(html) {
   el.stageEmpty.classList.add('hidden');
   el.downloadBtn.disabled = false;
   el.openBtn.disabled = false;
+  el.refreshBtn.disabled = false;
+  el.copyCodeBtn.disabled = false;
+  el.resetBtn.classList.remove('hidden');
   el.stageBody.classList.remove('building');
   el.buildOverlay.classList.add('hidden');
   el.frameWrap.classList.remove('reveal');
@@ -239,7 +249,11 @@ function showLink(url, ttlDays, permanent) {
 }
 
 function setView(view) {
-  el.tabs.forEach((t) => t.classList.toggle('active', t.dataset.view === view));
+  el.tabs.forEach((t) => {
+    const on = t.dataset.view === view;
+    t.classList.toggle('active', on);
+    t.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
   el.previewPane.classList.toggle('hidden', view !== 'preview');
   el.codePane.classList.toggle('hidden', view !== 'code');
 }
@@ -257,34 +271,6 @@ function setProgress(chars) {
   if (el.buildTitle) el.buildTitle.textContent = idle ? 'بندور على موديل فاضي…' : 'بني الموقع…';
 }
 
-/* ------------------------- SSE ------------------------- */
-
-async function* sseBlocks(body) {
-  const reader = body.getReader();
-  const dec = new TextDecoder();
-  let buf = '';
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buf += dec.decode(value, { stream: true });
-    let idx;
-    while ((idx = buf.indexOf('\n\n')) >= 0) {
-      const block = buf.slice(0, idx);
-      buf = buf.slice(idx + 2);
-      let event = 'message';
-      let data = '';
-      block.split('\n').forEach((line) => {
-        if (line.startsWith('event:')) event = line.slice(6).trim();
-        else if (line.startsWith('data:')) data += line.slice(5).trim();
-      });
-      if (data) {
-        let parsed;
-        try { parsed = JSON.parse(data); } catch (e) { parsed = { raw: data }; }
-        yield { event, data: parsed };
-      }
-    }
-  }
-}
 
 /* ------------------------- generation ------------------------- */
 
@@ -292,7 +278,8 @@ async function* sseBlocks(body) {
 
 async function runPrompt(text) {
   const trimmed = String(text || '').trim();
-  if (!trimmed || state.busy) return;
+  if (state.busy) return;
+  if (trimmed.length < 8) { toast('اوصف الموقع بجملة أوضح شوية — نوعه، لمين، وإيه أهم أقسامه.', true); el.prompt.focus(); return; }
   const c = state.credits;
   const mode = state.html ? 'edit' : 'build';
   if (c) {
@@ -309,6 +296,7 @@ async function runPrompt(text) {
   state.messages.push({ role: 'user', content: trimmed });
   el.prompt.value = '';
   el.prompt.style.height = 'auto';
+  updatePromptCount();
 
   const bubble = addStreamingMessage(mode === 'build' ? 'بيبدأ يبني…' : 'بيعدّل…');
   const startedAt = Date.now();
@@ -320,12 +308,14 @@ async function runPrompt(text) {
   if (mode === 'build') {
     setView('code');
     el.codeOut.innerHTML = '';
-    el.stageBody.classList.add('building');
-    el.buildOverlay.classList.remove('hidden');
-    setProgress(0);
     el.linkBar.classList.add('hidden');
   }
+  el.stageBody.classList.add('building');
+  el.buildOverlay.classList.remove('hidden');
+  setProgress(0);
+  if (mode === 'edit') el.buildTitle.textContent = 'بنعدّل الموقع…';
   updateStatus(mode === 'build' ? 'بيبني…' : 'بيعدّل…', '');
+  if (window.innerWidth <= 920) el.stage.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
   const paint = (force) => {
     const now = Date.now();
@@ -340,6 +330,7 @@ async function runPrompt(text) {
   try {
     const startRes = await api('/api/build', {
       method: 'POST',
+      signal: state.controller.signal,
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ mode, messages: state.messages, previousHtml: mode === 'edit' ? state.html : '' })
     });
@@ -367,6 +358,10 @@ async function runPrompt(text) {
     }
     if (startRes.status === 429) {
       const j = await startRes.json().catch(() => ({}));
+      state.messages.pop();
+      el.prompt.value = trimmed;
+      updatePromptCount();
+      persist();
       bubble.wrap.classList.add('error');
       bubble.bubble.textContent = j.message || 'الحد اليومي خلص. رجّع بكرة.';
       el.stageBody.classList.remove('building');
@@ -382,18 +377,42 @@ async function runPrompt(text) {
     const names = { plan: 'الخطة', head: 'الأساسيات', 'header-hero': 'الهيدر والهيرو', 'proof-features': 'الأرقام والمميزات', steps: 'خطوات الشغل', pricing: 'الأسعار', 'testimonials-faq': 'الآراء والأسئلة', 'cta-footer': 'الختام والفوتر', script: 'الحركة', assemble: 'التجميع' };
 
     let done = null;
+    let stepFailures = 0;
+    const deadline = Date.now() + 12 * 60 * 1000;
+    const sleep = (ms) => new Promise((resolve, reject) => {
+      const t = setTimeout(resolve, ms);
+      if (state.controller) state.controller.signal.addEventListener('abort', () => {
+        clearTimeout(t);
+        reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+      }, { once: true });
+    });
     while (true) {
+      if (Date.now() > deadline) throw new Error('build timeout');
       if (state.controller && state.controller.signal.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
-      const stepRes = await api('/api/build/step', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        signal: state.controller ? state.controller.signal : undefined,
-        body: JSON.stringify({ job_id: jobId })
-      });
-      if (!stepRes.ok) throw new Error('step HTTP ' + stepRes.status);
-      const st = await stepRes.json();
+      let st;
+      try {
+        const stepRes = await api('/api/build/step', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          signal: state.controller ? state.controller.signal : undefined,
+          body: JSON.stringify({ job_id: jobId })
+        });
+        if (!stepRes.ok) throw new Error('step HTTP ' + stepRes.status);
+        st = await stepRes.json();
+        stepFailures = 0;
+      } catch (e) {
+        if ((e && e.name === 'AbortError') || ++stepFailures > 3) throw e;
+        notice = 'الاتصال اتقطع لحظة، بنكمّل…';
+        paint(true);
+        await sleep(3000);
+        continue;
+      }
       if (st.status === 'done') { done = st; break; }
       if (st.status === 'failed') {
+        state.messages.pop();
+        el.prompt.value = trimmed;
+        updatePromptCount();
+        persist();
         bubble.wrap.classList.add('error');
         bubble.bubble.textContent = st.message || 'البناء وقف. مش هيتحسب عليك حاجة.';
         bubble.meta.textContent = st.detail ? 'تفاصيل: ' + st.detail : '';
@@ -411,7 +430,7 @@ async function runPrompt(text) {
       notice = 'بكتب: ' + nm + ' (' + (st.partsDone + 1) + '/' + total + ') · باقي حوالي ' + mins + ' دقيقة';
       paint(true);
       if (mode === 'build') setProgress(Math.min(19000, Math.round((st.partsDone / total) * 20000)));
-      await new Promise((r) => setTimeout(r, st.status === 'waiting' ? Math.min(5000, (st.retryAfter || 3) * 1000) : 2500));
+      await sleep(st.status === 'waiting' ? Math.min(5000, (st.retryAfter || 3) * 1000) : 2500);
     }
 
     if (done) {
@@ -420,7 +439,8 @@ async function runPrompt(text) {
       state.meta = 'job';
       bubble.bubble.textContent = '';
       state.html = html;
-      state.messages.push({ role: 'assistant', content: html });
+      if (done.slug) state.slug = done.slug;
+      state.messages.push({ role: 'assistant', content: 'الموقع اتحدّث ✓' });
       persist();
       renderCode(html, false);
       if (mode === 'build') { setProgress(20000); el.buildPct.textContent = '١٠٠%'; }
@@ -428,7 +448,7 @@ async function runPrompt(text) {
       bubble.bubble.textContent = (mode === 'build' ? 'الموقع جاهز.' : 'التعديل تم.') + ' اللينك فوق ↑';
       bubble.meta.textContent = secs + ' ثانية · ' + (done.lines || '') + ' سطر';
       updateStatus('جاهز', done.lines + ' سطر · ' + secs + 'ث');
-      if (done.url) showLink(done.url, 7, false);
+      if (done.url) showLink(done.url, done.ttlDays || 7, !!done.permanent);
       await refreshSession();
     }
   } catch (err) {
@@ -451,25 +471,6 @@ async function runPrompt(text) {
   }
 }
 
-async function publish(html, bubble) {
-  try {
-    const first = (state.messages.find((m) => m.role === 'user') || {}).content || 'موقع';
-    const r = await api('/api/publish', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ html, slug: state.slug, title: first.slice(0, 80) })
-    });
-    if (!r.ok) throw new Error('publish ' + r.status);
-    const j = await r.json();
-    state.slug = j.slug;
-    showLink(j.url, j.ttlDays, j.permanent);
-    if (bubble) bubble.bubble.textContent = 'الموقع جاهز ومتنشر. اللينك فوق ↑';
-  } catch (e) {
-    if (bubble) bubble.bubble.textContent = 'الموقع جاهز في المعاينة. النشر التلقائي مش شغال دلوقتي — التحميل شغال.';
-    toast('النشر التلقائي مش شغال دلوقتي.', true);
-  }
-}
-
 /* ------------------------- paywall ------------------------- */
 
 function openPaywall(reason) {
@@ -480,30 +481,94 @@ function openPaywall(reason) {
     el.paywallTitle.textContent = 'موقع النهاردة خلص';
     el.paywallText.textContent = 'كل زائر له موقع واحد في اليوم. بيتجدد بعد نص الليل (UTC)، ومشروعك محفوظ في المتصفح فترجع تكمل من نفس المكان.';
   }
+  lastFocus = document.activeElement;
   el.paywall.classList.remove('hidden');
+  el.paywallClose.focus();
 }
-const closePaywall = () => el.paywall.classList.add('hidden');
+const closePaywall = () => {
+  const wasOpen = !el.paywall.classList.contains('hidden');
+  el.paywall.classList.add('hidden');
+  if (wasOpen && lastFocus && lastFocus.focus) lastFocus.focus();
+};
 
 /* ------------------------- events ------------------------- */
 
-el.composer.addEventListener('submit', (e) => { e.preventDefault(); runPrompt(el.prompt.value); });
-el.prompt.addEventListener('input', () => {
+function updatePromptCount() {
+  if (el.promptCount) el.promptCount.textContent = el.prompt.value.length + ' / 2000';
+}
+function autosizePrompt() {
   el.prompt.style.height = 'auto';
-  el.prompt.style.height = Math.min(el.prompt.scrollHeight, 130) + 'px';
-});
+  el.prompt.style.height = Math.min(el.prompt.scrollHeight, 150) + 'px';
+  updatePromptCount();
+}
+el.composer.addEventListener('submit', (e) => { e.preventDefault(); runPrompt(el.prompt.value); });
+el.prompt.addEventListener('input', autosizePrompt);
 el.prompt.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); runPrompt(el.prompt.value); }
 });
 el.stopBtn.addEventListener('click', () => { if (state.controller) state.controller.abort(); });
 
 document.querySelectorAll('.chip-btn').forEach((b) => {
-  b.addEventListener('click', () => { el.prompt.value = b.dataset.prompt; el.prompt.focus(); });
+  b.addEventListener('click', () => { el.prompt.value = b.dataset.prompt; autosizePrompt(); el.prompt.focus(); });
 });
 el.tabs.forEach((t) => t.addEventListener('click', () => setView(t.dataset.view)));
 
 el.deviceBtn.addEventListener('click', () => {
   const phone = el.frameWrap.classList.toggle('phone');
   el.deviceBtn.textContent = phone ? 'سطح المكتب' : 'موبايل';
+  el.deviceBtn.setAttribute('aria-pressed', phone ? 'true' : 'false');
+});
+
+el.refreshBtn.addEventListener('click', () => {
+  if (!state.html) return;
+  el.preview.srcdoc = state.html;
+  toast('المعاينة اتحدّثت.');
+});
+
+el.copyCodeBtn.addEventListener('click', async () => {
+  if (!state.html) return;
+  try { await navigator.clipboard.writeText(state.html); toast('الكود اتنسخ كله.'); }
+  catch (e) { toast('النسخ مش متاح هنا — استخدم تحميل HTML.', true); }
+});
+
+el.shareLinkBtn.addEventListener('click', async () => {
+  if (!state.link) return;
+  const text = 'شوف الموقع اللي عملته على كود بوي: ' + state.link;
+  if (navigator.share) {
+    try { await navigator.share({ title: 'موقعي على كود بوي', text, url: state.link }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener');
+});
+
+el.retrySessionBtn.addEventListener('click', () => refreshSession());
+
+el.resetBtn.addEventListener('click', () => {
+  if (state.busy) return;
+  if (!window.confirm('تبدأ مشروع جديد؟ الموقع الحالي هيتشال من الشاشة والمتصفح، واللينك المنشور هيفضل شغال لحد ما صلاحيته تخلص.')) return;
+  state.messages = [];
+  state.html = '';
+  state.slug = null;
+  state.link = null;
+  state.ttlDays = null;
+  persist();
+  renderHistory();
+  el.preview.srcdoc = '';
+  el.frameWrap.classList.remove('live', 'phone');
+  el.deviceBtn.textContent = 'موبايل';
+  el.stageEmpty.classList.remove('hidden');
+  el.linkBar.classList.add('hidden');
+  el.codeOut.innerHTML = '';
+  el.editorMeta.textContent = '';
+  el.downloadBtn.disabled = true;
+  el.openBtn.disabled = true;
+  el.refreshBtn.disabled = true;
+  el.copyCodeBtn.disabled = true;
+  el.resetBtn.classList.add('hidden');
+  setView('preview');
+  updateStatus('جاهز', '');
+  renderCredits();
+  el.prompt.focus();
+  toast('مشروع جديد جاهز. اكتب عايز موقع إيه.');
 });
 
 el.copyLinkBtn.addEventListener('click', async () => {
@@ -537,15 +602,20 @@ el.openBtn.addEventListener('click', () => {
   window.open(URL.createObjectURL(blob), '_blank', 'noopener');
 });
 
+let lastFocus = null;
 function openDrawer() {
+  lastFocus = document.activeElement;
   el.drawer.classList.remove('hidden');
+  el.drawerClose.focus();
   el.backdrop.classList.remove('hidden');
   el.poolBox.classList.toggle('hidden', location.hash !== '#admin');
   if (location.hash === '#admin') loadStats();
 }
 function closeDrawer() {
+  const wasOpen = !el.drawer.classList.contains('hidden');
   el.drawer.classList.add('hidden');
   el.backdrop.classList.add('hidden');
+  if (wasOpen && lastFocus && lastFocus.focus) lastFocus.focus();
 }
 el.infoBtn.addEventListener('click', openDrawer);
 el.creditsChip.addEventListener('click', openDrawer);
@@ -574,5 +644,6 @@ if (state.html) {
   setView('preview');
   if (state.link) showLink(state.link, state.ttlDays || 7, false);
 }
+updatePromptCount();
 refreshSession();
 el.prompt.focus();
